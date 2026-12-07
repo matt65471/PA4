@@ -41,6 +41,8 @@ def extract_pdf_text(path):
 
 def clean(text):
     """Light cleanup: normalize whitespace, drop page-number-only lines and very short noise lines."""
+    # drop lone UTF-16 surrogates some PDFs produce (they can't be written as UTF-8)
+    text = text.encode("utf-8", "ignore").decode("utf-8")
     out = []
     for line in text.splitlines():
         s = line.strip()
