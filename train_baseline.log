@@ -1,0 +1,36 @@
+/home/humf/PA4/venv/lib/python3.12/site-packages/torch/cuda/__init__.py:70: FutureWarning: The pynvml package is deprecated. Please install nvidia-ml-py instead. If you did not install pynvml directly, please report this to the maintainers of the package that installed pynvml for you.
+  import pynvml  # type: ignore[import]
+[data] corpus chars=6,423,727  vocab_size=497
+[model] n_layer=4 n_head=4 n_embd=256 block_size=128 batch_size=32  params=3,444,209
+  iter    0  train 6.345  val 6.345
+  iter  250  train 2.732  val 2.696
+  iter  500  train 2.480  val 2.425
+  iter  750  train 2.180  val 2.143
+  iter 1000  train 1.996  val 1.951
+  iter 1250  train 1.844  val 1.834
+  iter 1500  train 1.752  val 1.746
+  iter 1750  train 1.709  val 1.694
+  iter 2000  train 1.642  val 1.671
+  iter 2250  train 1.628  val 1.636
+  iter 2500  train 1.552  val 1.573
+  iter 2750  train 1.550  val 1.561
+  iter 3000  train 1.513  val 1.550
+  iter 3250  train 1.503  val 1.544
+  iter 3500  train 1.475  val 1.521
+  iter 3750  train 1.432  val 1.510
+  iter 4000  train 1.445  val 1.500
+  iter 4250  train 1.421  val 1.495
+  iter 4500  train 1.412  val 1.486
+  iter 4750  train 1.401  val 1.467
+  iter 4999  train 1.385  val 1.449
+
+=== TRAINING MEASUREMENTS ===
+wall time (incl. eval): 102.8 s
+training-step time    : 89.6 s
+throughput (all iters): 228,622 tokens/sec
+throughput (steady)   : 228,917 tokens/sec  (17.9 ms/iter, first 20 iters excluded)
+peak GPU mem allocated: 0.331 GB  (reserved 0.436 GB)
+  ~weights+grads+Adam : 0.055 GB   ~activations etc: 0.276 GB
+final loss            : train 1.394  val 1.458
+saved gpt_ckpt.pt and gpt_meta.pkl
+appended results to results_baseline.jsonl
