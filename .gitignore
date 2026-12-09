@@ -2,6 +2,8 @@
 papers.zip
 papers/
 
+figures/
+
 # Generated corpus (rebuild with extract_corpus.py)
 corpus.txt
 
