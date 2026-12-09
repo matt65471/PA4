@@ -1,0 +1,286 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx,booktabs,float,caption}
+\graphicspath{{figs/}}
+\title{PA4: Build, Train \& Measure a Small GPT\\\large Parts A, B and C --- draft for team review}
+\author{CS 3891/5891 Systems for AI, Fall 2026}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Setup}
+\textbf{Hardware.} Oracle Cloud VM, NVIDIA A10 (23\,GB), PyTorch 2.15. All runs use one GPU.
+
+\textbf{Corpus.} 94 course-paper PDFs extracted to 6.42M characters. The tokenizer is
+character-level, so one token is one character: vocabulary 497, corpus 6.42M tokens
+(90\% train, 10\% validation).
+
+\textbf{Model.} nanoGPT-style decoder: 4 layers, 4 heads, $d=256$, about 3.4M parameters, fp32,
+AdamW, learning rate $3\times10^{-4}$, batch size 32, no dropout.
+
+\section{Part A: training systems}
+\subsection{Baseline and long-context runs}
+Two full 5{,}000-iteration runs: the baseline (block size 128) and a block-size-1024 model that
+Part B uses for generation.
+
+\begin{table}[H]\centering
+\begin{tabular}{lrrrrrr}\toprule
+Run & Params & Train time (s) & ms/iter & Tokens/s & Peak mem (GB) & Val loss\\\midrule
+Block 128  & 3{,}444{,}209 & 89.6     & 17.9  & 228{,}917 & 0.33 & 1.46\\
+Block 1024 & 3{,}673{,}585 & 1{,}197.9 & 239.6 & 136{,}759 & 4.26 & 1.53\\\bottomrule
+\end{tabular}
+\caption{Full training runs. Time is training steps only (evaluation excluded); tokens/s is
+steady state (first 20 iterations excluded); memory is peak allocated.}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.6\linewidth]{a_loss}
+\caption{Loss curves for the two full runs.}\end{figure}
+
+\textbf{Findings.}
+\begin{itemize}
+\item Both runs fall from 6.3 (uniform over 497 characters is $\ln 497 = 6.2$) to about 1.4--1.5.
+\item The block-1024 run sees 8$\times$ more tokens per iteration, costs 13$\times$ the time and
+13$\times$ the memory, and ends at a slightly \emph{worse} validation loss after the same number
+of iterations. For this corpus and iteration budget, longer context did not buy quality.
+\item Weights, gradients and optimizer state are only 0.055\,GB (16 bytes per parameter).
+Activations kept for backpropagation are the rest: 83\% of peak memory at block 128 and 99\% at
+block 1024.
+\end{itemize}
+
+\subsection{One-axis sweep: block size}
+Block size was swept from 64 to 1024 with everything else fixed, 500 iterations per point.
+
+\begin{table}[H]\centering
+\begin{tabular}{rrrrrrr}\toprule
+Block & Tokens/iter & ms/iter & Tokens/s & Train time (s) & Peak mem (GB) & Val loss @500\\\midrule
+64   & 2{,}048  & 18.2  & 112{,}770 & 9.2   & 0.183 & 2.25\\
+128  & 4{,}096  & 18.0  & 227{,}984 & 9.1   & 0.331 & 2.43\\
+256  & 8{,}192  & 34.8  & 235{,}715 & 17.5  & 0.678 & 2.65\\
+512  & 16{,}384 & 83.8  & 195{,}524 & 42.0  & 1.593 & 2.67\\
+1024 & 32{,}768 & 235.7 & 139{,}026 & 117.9 & 4.257 & 2.68\\\bottomrule
+\end{tabular}
+\caption{Block-size sweep, 500 iterations each.}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{a_sweep}
+\caption{Block-size sweep. The dotted line in the memory panel is linear scaling from block 64.}
+\end{figure}
+
+\textbf{Findings.}
+\begin{itemize}
+\item \textbf{Three regimes in time.} From 64 to 128 the iteration time does not change (18\,ms),
+so throughput doubles: the GPU is under-used and fixed per-step overhead dominates. From 128 to
+256 time doubles with the tokens (linear). Beyond 256 it grows faster than the tokens
+(2.4$\times$, then 2.8$\times$ per doubling), consistent with the $T\times T$ attention matrices
+taking over.
+\item \textbf{Throughput peaks at block 256} (236k tokens/s) and drops 41\% by block 1024.
+\item \textbf{Memory grows faster than linearly}: 2.0$\times$, 2.4$\times$, 2.7$\times$ per
+doubling from block 128 up, 23$\times$ in total for a 16$\times$ longer block.
+\item \textbf{Validation loss at 500 iterations is not a fair quality comparison}: all points
+are far from converged, and the longer blocks are simply earlier in training.
+\item \textbf{Side effect on checkpoint size.} The block-1024 checkpoint is 82\,MB against 15\,MB
+for block 128 with nearly the same parameter count, because each of the 16 attention heads stores
+its own $T\times T$ causal mask ($16\cdot1024^2\cdot4$ bytes $=67$\,MB).
+\end{itemize}
+
+\section{Part B: generation systems}
+All Part B numbers use the block-1024 model. We added KV-cached generation (\texttt{partB.py});
+its logits are asserted equal to the starter's full forward pass before measuring. Each request
+starts from one token and generates 1{,}023 tokens, filling the context.
+
+\subsection{Samples}
+\begin{verbatim}
+In this paper, we genoted amoules more
+execution with pack fastrons and previous to cates add location scaling,
+and accelerator [...]
+
+The key idea of the transformer is computa-
+ing matrices. In tri-them of long domains of under-
+turn neversal parameters of PPean Comprisition [...]
+
+Our experiments show that and or quantization takes
+performat is to promiling: [...]
+\end{verbatim}
+The model reproduces the form of paper prose (line-wrapped hyphenation, citation brackets,
+vocabulary such as ``accelerator'', ``quantization'', ``minibatch'') with no meaning. Full
+samples are in \texttt{samples\_partB.txt}.
+
+\subsection{KV cache, latency and throughput vs context length}
+\begin{table}[H]\centering
+\begin{tabular}{rrrrrr}\toprule
+ & \multicolumn{2}{c}{Cached} & \multicolumn{2}{c}{Uncached} & \\\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Context & ms/token & tokens/s & ms/token & tokens/s & KV cache (MB)\\\midrule
+16   & 2.73 & 366 & 5.04 & 198 & 0.13\\
+32   & 2.67 & 375 & 5.08 & 197 & 0.27\\
+64   & 2.67 & 374 & 5.26 & 190 & 0.53\\
+128  & 2.67 & 375 & 5.28 & 189 & 1.05\\
+256  & 2.67 & 375 & 5.46 & 183 & 2.10\\
+512  & 2.67 & 375 & 5.49 & 182 & 4.20\\
+1023 & 2.70 & 370 & 5.42 & 184 & 8.39\\\bottomrule
+\end{tabular}
+\caption{Batch 1. Latency is the mean over the 16 tokens ending at that context length.}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{b_context}
+\caption{Left: KV-cache memory vs context length (batch 1). Right: time per generation step
+(16-token rolling mean, logarithmic axis) at batch 1 and batch 64; a step emits one token per
+request.}\label{fig:ctx}
+\end{figure}
+
+\textbf{Findings.}
+\begin{itemize}
+\item \textbf{The cache grows linearly}, 8.2\,KB per token: keys and values, 4 layers, 256
+floats each ($2\cdot L\cdot d\cdot 4$ bytes). Measured memory matches the formula within 2\%.
+\item \textbf{At batch 1, cached latency is flat} at 2.7\,ms/token (about 375 tokens/s) across the whole
+context.
+\item \textbf{At batch 1, uncached is about 2$\times$ slower but nearly flat too}, rising only 8\% from 16
+to 1{,}023 tokens. We expected a steep rise, since each uncached step re-processes every earlier token.
+Table~\ref{tab:fwd} explains why it is missing.
+\end{itemize}
+
+\begin{table}[H]\centering
+\begin{tabular}{rrr}\toprule
+Context & Batch 1 (ms) & Batch 64 (ms)\\\midrule
+16   & 4.57 & 4.70\\
+32   & 4.68 & 4.72\\
+64   & 4.66 & 4.86\\
+128  & 4.79 & 9.56\\
+256  & 4.82 & 22.25\\
+512  & 4.83 & 54.92\\
+1024 & 4.66 & 160.12\\\bottomrule
+\end{tabular}
+\caption{Time for one full forward pass (one uncached generation step) vs context length.
+Mean of 30 passes after 5 warm-up passes.}\label{tab:fwd}
+\end{table}
+
+\begin{itemize}
+\item \textbf{The cost of re-processing the context is real but hidden at batch 1.} At batch 64
+the pass time grows faster than linearly (2.9$\times$ from 512 to 1{,}024 tokens). At batch 1 it
+stays at about 4.7\,ms for any context.
+\item \textbf{A fixed floor of about 4.6\,ms.} A 16-token pass costs the same at batch 1 and
+batch 64. We attribute this floor to issuing the model's many small GPU operations one at a time
+(an inference; we did not profile individual operations). One 1{,}024-token sequence is far below
+what the A10 can process in parallel, so its extra work adds almost nothing to the clock.
+\item \textbf{Under load the cache avoids the growing cost} (dashed lines in
+Figure~\ref{fig:ctx}). Generating at batch 64, an uncached step climbs from 5.7\,ms at context
+64 to 162\,ms at context 1{,}023, while a cached step stays near 2.8\,ms until context 512 and
+reaches 4.5\,ms at the end. Filling the context for 64 requests takes 69.8\,s uncached and
+3.3\,s cached, a 21$\times$ difference, against 2$\times$ at batch 1.
+\end{itemize}
+
+\subsection{Batching: throughput vs latency}
+\begin{table}[H]\centering\small
+\begin{tabular}{lrrrrrrr}\toprule
+Mode & Batch & Latency (s) & ms/step & Tokens/s & Peak mem (GB) & Avg W & J/token\\\midrule
+uncached & 1 & 5.28 & 5.16 & 194 & 0.11 & 87 & 0.447\\\midrule
+cached & 1   & 2.68  & 2.62  & 382       & 0.10 & 80  & 0.208\\
+cached & 2   & 2.63  & 2.58  & 777       & 0.11 & 68  & 0.087\\
+cached & 4   & 2.64  & 2.58  & 1{,}550   & 0.13 & 70  & 0.045\\
+cached & 8   & 2.67  & 2.61  & 3{,}063   & 0.16 & 74  & 0.024\\
+cached & 16  & 2.70  & 2.64  & 6{,}061   & 0.23 & 83  & 0.014\\
+cached & 32  & 2.76  & 2.70  & 11{,}844  & 0.39 & 99  & 0.008\\
+cached & 64  & 3.13  & 3.06  & 20{,}916  & 0.69 & 126 & 0.006\\
+cached & 128 & 5.11  & 5.00  & 25{,}617  & 1.30 & 135 & 0.005\\
+cached & 256 & 9.69  & 9.47  & 27{,}022  & 2.51 & 136 & 0.005\\
+cached & 512 & 21.39 & 20.91 & 24{,}483  & 4.93 & 137 & 0.006\\\bottomrule
+\end{tabular}
+\caption{Batched generation. Latency is the time for every request in the batch to receive its
+1{,}023 tokens. One run per row.}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{b_batch}
+\caption{Batching: throughput, latency per request, and energy per token.}
+\end{figure}
+
+\textbf{Findings.}
+\begin{itemize}
+\item \textbf{Up to batch 32, batching is nearly free}: latency rises 3\% while throughput rises
+31$\times$.
+\item \textbf{The GPU saturates between batch 64 and 256.} Throughput peaks at 27k tokens/s at
+batch 256; from there, doubling the batch doubles latency and throughput falls 9\%.
+\item \textbf{The serving tradeoff}: batch 32--64 gives most of the throughput (44--77\% of
+peak) at close to single-request latency; batch 256 gives the peak at 3.6$\times$ the latency.
+\item \textbf{Memory is not the limit here}: 4.9\,GB at batch 512 of the A10's 23\,GB.
+\end{itemize}
+
+\subsection{Energy}
+GPU power was sampled through NVML at 20\,Hz and multiplied by elapsed time. Idle power was
+61\,W. CPU energy is not available on the VM.
+\begin{itemize}
+\item \textbf{Joules per token fall 40$\times$ with batching}, from 0.208 at batch 1 to 0.005
+at batch 128--256.
+\item \textbf{Small batches mostly pay for idle power}: at batch 1 the GPU draws 80\,W, under
+20\,W above idle, so about three quarters of the energy is idle draw.
+\item \textbf{The KV cache halves energy per token} at batch 1 (0.447 to 0.208\,J), almost
+entirely because generation takes half as long.
+\item Net of idle, energy per token levels off near 0.003\,J from batch 32 upward (the per-batch values
+are in the Part B results file).
+\end{itemize}
+
+\section{Part C: quantization (option 1)}
+We quantized the trained block-1024 model after training, with no retraining, and compared three
+versions of the same weights (\texttt{partC.py}):
+\begin{itemize}
+\item \textbf{fp32}: the model as trained.
+\item \textbf{fp16}: weights and activations in half precision, so the KV cache is also fp16.
+\item \textbf{int8 weights}: each weight matrix rounded to 8-bit integers with one scale per
+row. Biases and normalization parameters stay fp32. The integers are converted back to fp32
+before computing.
+\end{itemize}
+
+\begin{table}[H]\centering
+\begin{tabular}{lrrr}\toprule
+ & fp32 & fp16 & int8 weights\\\midrule
+Weight storage (MB) & 14.7 & 7.3 & 3.8\\
+Validation loss & 1.533 & 1.533 & 1.534\\
+Top prediction matches fp32 & --- & 99.3\% & 98.6\%\\\midrule
+Cached generation, batch 1 (tokens/s) & 385 & 377 & 371\\
+Cached generation, batch 64 (tokens/s) & 20{,}834 & 19{,}625 & 20{,}645\\
+Generation memory, batch 64 (MB) & 606 & 303 & 606\\
+Full forward pass, batch 64, 1{,}024 tokens (ms) & 159.7 & 65.0 & 160.0\\\midrule
+Energy, batch 1 (J/token) & 0.173 & 0.175 & 0.183\\
+Energy, batch 64 (J/token) & 0.0060 & 0.0050 & 0.0061\\\bottomrule
+\end{tabular}
+\caption{Quantization results. Quality uses the same 20 held-out batches ($32\times1024$ tokens
+each) for every variant. Generation speed, memory and energy are the median of three runs of
+1{,}023 tokens per request; generation memory is peak allocation above the loaded model.}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.8\linewidth]{c_quant}
+\caption{Each metric relative to fp32 (b64 = batch 64).}\end{figure}
+
+\textbf{Findings.}
+\begin{itemize}
+\item \textbf{Quality is essentially unchanged.} Validation loss moves by at most 0.001, and the
+quantized models choose the same next character as fp32 about 99\% of the time. With the same
+random seed, all three samples begin identically and then diverge into text of the same kind
+(\texttt{samples\_partC.txt}).
+\item \textbf{fp16 halves the memory that matters.} The weights are only 15\,MB. The larger
+saving is generation memory, mostly KV cache, which falls from 606 to 303\,MB at batch 64.
+\item \textbf{fp16 speeds up heavy compute, not cached generation.} A full forward pass at
+batch 64 is 2.5$\times$ faster, but cached generation is no faster (6\% slower at batch 64).
+This agrees with Part B: a cached step is bound by fixed overhead, which precision does not
+change.
+\item \textbf{int8 shrinks storage 3.9$\times$ and nothing else.} Because the integers are
+converted back to fp32 to compute, speed and runtime memory equal fp32 by construction. PyTorch's
+built-in int8 execution runs on CPU only, so int8 compute on the A10 would need other tooling.
+\item \textbf{Energy: no change at batch 1, a possible fp16 saving at batch 64.} At batch 1 the
+three variants are within 6\% of each other. At batch 64, fp16 used 17\% less energy per token
+than fp32 (0.0050 against 0.0060\,J) while generating 6\% slower, which implies lower power draw.
+We treat this as suggestive only: batch-1 fp32 measured 0.173\,J/token here and 0.208 in Part B
+with the same model and settings, a spread of the same size.
+\end{itemize}
+
+\section{Limitations}
+\begin{itemize}
+\item Parts A and B ran each configuration once, with no repeats or error bars. Part C uses the
+median of three runs.
+\item The int8 variant measures storage and quality only; it does not execute in int8.
+\item Batched requests are synthetic: identical one-token prompts, equal length, started
+together. Real serving has mixed lengths and arrival times.
+\item Generation stops at the 1{,}024-token context. The model uses learned absolute positions,
+so cached keys and values cannot be reused once the window slides.
+\item We did not check how often NVML refreshes its power reading; the shortest runs are 2.6\,s,
+so small-batch energy figures are the least certain.
+\end{itemize}
+\end{document}

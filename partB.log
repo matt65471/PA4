@@ -1,0 +1,39 @@
+[ok] KV cache matches full forward. model: L=4 H=4 d=256 block=1024
+
+## Context length sweep (batch 1)
+| context | cached_ms_tok | cached_tok_s | uncached_ms_tok | uncached_tok_s | kv_mem_measured_mb | kv_mem_formula_mb |
+|---|---|---|---|---|---|---|
+| 16 | 2.730 | 366.317 | 5.038 | 198.483 | 0.134 | 0.131 |
+| 32 | 2.669 | 374.674 | 5.076 | 196.988 | 0.265 | 0.262 |
+| 64 | 2.673 | 374.163 | 5.258 | 190.188 | 0.528 | 0.524 |
+| 128 | 2.666 | 375.055 | 5.283 | 189.282 | 1.053 | 1.049 |
+| 256 | 2.667 | 374.959 | 5.463 | 183.033 | 2.102 | 2.097 |
+| 512 | 2.667 | 374.942 | 5.489 | 182.191 | 4.201 | 4.194 |
+| 1023 | 2.701 | 370.290 | 5.423 | 184.394 | 8.391 | 8.380 |
+
+## Batching + energy (1023 tokens per request; idle GPU power 61.1 W)
+| mode | batch | total_s | ms_per_step | tok_s | peak_mem_gb | avg_power_w | j_per_tok | j_per_tok_above_idle |
+|---|---|---|---|---|---|---|---|---|
+| uncached | 1 | 5.282 | 5.163 | 193.680 | 0.109 | 86.620 | 0.447 | 0.132 |
+| cached | 1 | 2.680 | 2.620 | 381.722 | 0.100 | 79.581 | 0.208 | 0.049 |
+| cached | 2 | 2.634 | 2.575 | 776.735 | 0.108 | 67.561 | 0.087 | 0.008 |
+| cached | 4 | 2.640 | 2.581 | 1,549.886 | 0.125 | 69.621 | 0.045 | 0.006 |
+| cached | 8 | 2.672 | 2.612 | 3,062.964 | 0.159 | 74.417 | 0.024 | 0.004 |
+| cached | 16 | 2.701 | 2.640 | 6,060.942 | 0.234 | 82.585 | 0.014 | 0.004 |
+| cached | 32 | 2.764 | 2.702 | 11,843.653 | 0.386 | 99.424 | 0.008 | 0.003 |
+| cached | 64 | 3.130 | 3.060 | 20,916.262 | 0.689 | 126.407 | 0.006 | 0.003 |
+| cached | 128 | 5.112 | 4.997 | 25,616.884 | 1.295 | 134.898 | 0.005 | 0.003 |
+| cached | 256 | 9.692 | 9.474 | 27,021.820 | 2.507 | 136.243 | 0.005 | 0.003 |
+| cached | 512 | 21.393 | 20.912 | 24,483.249 | 4.931 | 136.628 | 0.006 | 0.003 |
+
+## Sample
+In this paper, we genoted amoules more
+execution with pack fastrons and previous to cates add location scaling,
+and accelerator
+Tireson 12 fail → 1) as the “bit section of non-Infer-machines
+ductions. We we have show treshold.𝑙 the results
+the length provide that at the room that be crucles to related
+cuross subsequent with more openrate test-en-token, with minibatch the
+accelerator ﬁnetworks(leve
+
+wrote results_partB.json and samples_partB.txt
