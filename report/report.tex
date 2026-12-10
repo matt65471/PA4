@@ -413,6 +413,25 @@ batch-1 generation. These runs last only 1.0\,s, the shortest in this report, so
 energy figures as the least certain (see Limitations).
 \end{itemize}
 
+\subsection{Questions we sent and our validation of the other team's results}
+We sent the other team three questions about the corpus:
+\begin{enumerate}
+\item How much does vLLM's PagedAttention improve LLM serving throughput compared to systems like
+FasterTransformer and Orca?
+\item Why does FlashAttention use tiling, and how does it reduce memory reads and writes between
+GPU HBM and on-chip SRAM?
+\item What factors determine how much energy an LLM uses per generated token during inference,
+and how can batching or quantization reduce it?
+\end{enumerate}
+When they returned their outputs, analysis and measurements, we checked the analysis and the
+systems numbers, not whether the answers were correct. We agree with their analysis. Their model
+mimics the style of research papers, but the content of its answers is mostly wrong or
+gibberish. Their systems results look sound to us.
+
+Their outputs closely mirrored ours. Both teams trained on the same corpus of course papers, so
+the same explanation applies to both models: they learn the vocabulary and layout of the papers,
+not the facts in them.
+
 \section{Limitations}
 \begin{itemize}
 \item Parts A and B ran each configuration once, with no repeats or error bars. Part C uses the
