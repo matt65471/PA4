@@ -71,4 +71,16 @@ for i, r in enumerate(C):
 ax.set_xticks(range(len(mets))); ax.set_xticklabels([m[1] for m in mets], fontsize=7)
 ax.set(ylabel="relative to fp32"); ax.axhline(1, color="gray", lw=0.5); ax.grid(axis="x", visible=False); ax.legend(fontsize=7)
 save(fig, "c_quant")
+# D: per-step latency and measured KV-cache memory on the question prompts (seed 0)
+import csv
+D = [r for r in csv.DictReader(open("partD1024_steps.csv")) if r["sample"] == "0"]
+fig, axs = plt.subplots(1, 2, figsize=(8, 3))
+for q in ("Q1", "Q2", "Q3"):
+    r = [x for x in D if x["qid"] == q]; x = [int(v["seq_len"]) for v in r]
+    axs[0].plot(x, [float(v["step_ms"]) for v in r], lw=0.8, label=q)
+    axs[1].plot(x, [float(v["kv_mem_mb"]) for v in r], lw=1.2, label=f"{q} measured")
+xs = [0, 400]; axs[1].plot(xs, [2 * 4 * t * 256 * 4 / 1e6 for t in xs], ":", color="gray", label="formula")
+axs[0].set(ylabel="ms per generation step", ylim=(0, 7)); axs[1].set(ylabel="KV-cache memory (MB)")
+for ax in axs: ax.set_xlabel("sequence length (prompt + generated)"); ax.legend(fontsize=7)
+save(fig, "d_steps")
 print("wrote report/figs/")

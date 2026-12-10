@@ -1,9 +1,9 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{graphicx,booktabs,float,caption}
+\usepackage{graphicx,booktabs,float,caption,tabularx,alltt}
 \graphicspath{{figs/}}
-\title{PA4: Build, Train \& Measure a Small GPT\\\large Parts A, B and C --- draft for team review}
-\author{CS 3891/5891 Systems for AI, Fall 2026}
+\title{PA4: Build, Train \& Measure a Small GPT}
+\author{Matthew Hu, Alex Guo, Iven Chen\\CS 3891/5891 Systems for AI, Fall 2026}
 \date{}
 \begin{document}
 \maketitle
@@ -271,16 +271,160 @@ We treat this as suggestive only: batch-1 fp32 measured 0.173\,J/token here and 
 with the same model and settings, a spread of the same size.
 \end{itemize}
 
+\section{Part D: received research questions}
+We prompted the model with the three questions we received, word for word, and generated 300
+characters per sample with three random seeds per question (\texttt{partD\_questions.py}). This
+part uses the same block-1024 model and KV-cached generation as Parts B and C, at batch 1, so the
+whole question stays inside the context window for the entire generation.
+\begin{enumerate}
+\item How does FlashAttention reduce memory accesses during attention computation?
+\item How does PagedAttention improve memory management during LLM inference?
+\item How does the ZeRO optimizer reduce memory consumption during distributed training?
+\end{enumerate}
+All three source papers are in the corpus (FlashAttention, NeurIPS'22; PagedAttention, SOSP'23;
+ZeRO, SC'20), and every character of the questions is in the model's vocabulary.
+
+\subsection{Outputs}
+Representative excerpts, one per question; all nine samples are in
+\texttt{partD1024\_outputs.md}.
+{\footnotesize
+\begin{alltt}
+Q1 (seed 1): [...] computation? comparisiction, a with routher
+executions: bulity articl, given terms can pro-desighess long a captebles. The
+multiquery, FedART-SNet memory training equionts for a jectors considuator, we
+scale operator with termelement latency of the DP inference
+for LLM as the A model. [...]
+
+Q2 (seed 2): [...] LLM inference?
+Chineng Relation. The output, Bronfer, Illy, and Krma, Visbol
+provilabic, pages and networks. Allocation of
+Computery, the rust reaches
+updates of times. [...]
+
+Q3 (seed 2): [...] distributed training?
+Checkpointly with the outtime-orinference operationms, the sampling and separetiable
+diunablity anomaly to crose for a the responsible luters a lowering implementation. [...]
+\end{alltt}
+}
+
+\begin{table}[H]\centering
+\begin{tabularx}{\linewidth}{lXrr}\toprule
+Question & Key terms searched (case-insensitive) & Corpus hits & Output hits\\\midrule
+Q1 & FlashAttention, tiling, SRAM, HBM, softmax, IO-aware, memory access & 675 & 0\\
+Q2 & PagedAttention, vLLM, KV cache, block, page, fragmentation, virtual memory & 2{,}551 & 1\\
+Q3 & ZeRO, partition, optimizer state, gradient, data parallel, redundan, DeepSpeed & 2{,}617 & 0\\\bottomrule
+\end{tabularx}
+\caption{Each question's key terms, how often they occur in the 6.4M-character corpus, and how
+often they occur in that question's three samples (900 generated characters). The single hit is
+``pages'' in the Q2 seed-2 sample.}
+\end{table}
+
+\textbf{What the model got wrong.} Everything about content. No sample names the method in the
+question or any part of its mechanism: no tiling or SRAM versus HBM traffic for FlashAttention, no
+KV-cache blocks or fragmentation for PagedAttention, no partitioning of optimizer state, gradients
+or parameters for ZeRO. Much of the text is not made of real words (``comparisiction'',
+``denresponeds'', ``Broaviella pointers'').
+
+\textbf{What it did capture.} The surface form of the corpus:
+\begin{itemize}
+\item Domain vocabulary from systems-for-ML papers in general: \emph{latency}, \emph{inference},
+\emph{LLM}, \emph{memory}, \emph{training}, \emph{checkpoint}, \emph{tensor}, \emph{kernel},
+\emph{gradients}, \emph{prefill}, \emph{multimodal}, \emph{workloads},
+\emph{NVIDIA}.
+\item Paper layout: citation brackets (``[13, 38]'', ``[60]''), numbered items (``(17)''),
+quantities with units (``198ms'', ``10x models''), a bullet point, and words hyphenated across
+line breaks (``pro-/curises'').
+\item Topic words land at random, not by question. The one key-term hit, ``pages'' for Q2, is a
+common word (694 corpus occurrences of ``page''). The same Q2 sample contains ``partitioning''
+and ``gradients'', which are key terms for Q3; ``block'', a Q2 term, appears in a Q1 sample; and
+``caches'' appears in a Q3 sample. ``LLM'' occurs in Q2's samples once and in Q1's twice.
+\end{itemize}
+
+\textbf{The output depends on the seed more than on the question.} With the same seed, the three
+questions produce openings that share structure and even whole phrases (``/'' marks a line break,
+``...'' an omission):
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{llX}\toprule
+Seed & Question & Shared material in the generated text\\\midrule
+1 & Q1 & \texttt{comparisiction, a with routher ... can pro-desighess ... FedART-SNet memory training}\\
+1 & Q2 & \texttt{comparing, these cost / tract embedded million ...}\\
+1 & Q3 & \texttt{comparises threating. ... can pro-/curises ... FedARM-SEDD memory traines}\\\midrule
+2 & Q1 & \texttt{Checkpoint across the output, Broaviella pointers ... with loss / et latently perioving an evoter}\\
+2 & Q2 & \texttt{Chineng Relation. The output, Bronfer, Illy, ... with loss et latently perioving a constant}\\
+2 & Q3 & \texttt{Checkpointly with the outtime-orinference operationms, ...}\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The same seed gives the same sequence of random draws, and the three prompts leave the model in
+nearly the same state, so the draws decide the text. The question's topic barely reaches the
+output, even though all of it is visible to the model throughout: prompt plus output is at most
+382 characters in a 1{,}024-character window.
+
+\textbf{Why.} Scale. The model has 3.7M parameters and saw 6.4M characters of training text for
+5{,}000 iterations, ending at a validation loss of 1.53 nats per character. That is enough to
+learn spelling, punctuation and the layout of a paper, not facts. Each source paper is only about
+1\% of the corpus (61k--82k characters), and a character-level model must first spend its capacity
+on forming words before it can relate ideas. The model was also never trained on question--answer
+pairs, so a question is just text to continue. A longer context window does not help: the model
+can see the question, but has not learned to use it.
+
+\subsection{Systems measurements on the question prompts}
+\begin{table}[H]\centering\small
+\begin{tabular}{lrccccc}\toprule
+ & Prompt & Time to first & ms per & Tokens/s & & KV cache at end (MB)\\
+Question & chars & token (ms) & step & (end to end) & J/token & measured / formula\\\midrule
+Q1 & 76 & 212--213 & 2.59--2.60 & 303--304 & 0.205--0.214 & 3.08 / 3.07\\
+Q2 & 71 & 201      & 2.59       & 307--308 & 0.208--0.212 & 3.04 / 3.03\\
+Q3 & 82 & 226--227 & 2.58--2.59 & 299--300 & 0.214--0.217 & 3.13 / 3.12\\\bottomrule
+\end{tabular}
+\caption{Batch 1, KV-cached, 300 generated tokens per sample; ranges are over the three seeds.
+Each generation takes about 1.0\,s. Time to first token includes feeding the prompt through the
+cache.}\label{tab:partd}
+\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{d_steps}
+\caption{Per-step latency (left) and KV-cache memory (right) while generating, seed 0 for each
+question. Each line starts at its prompt length.}\label{fig:partd}
+\end{figure}
+
+\textbf{Findings.}
+\begin{itemize}
+\item \textbf{Per-step latency is flat at 2.6\,ms} as the context grows from the prompt length to
+about 380 tokens (Figure~\ref{fig:partd}, left), with a 95th percentile of 2.63\,ms. This matches
+Part B's cached batch-1 measurement (2.62\,ms per step).
+\item \textbf{Prompt length sets the time to first token.} It is 201\,ms for the 71-character
+question and 227\,ms for the 82-character one, about 2.8\,ms per prompt character, because our
+implementation feeds the prompt through the cache one token at a time. This is 21--23\% of each
+run, so end-to-end throughput (299--308 tokens/s) is below the steady rate of 386 tokens/s.
+Table~\ref{tab:fwd} suggests a single pass over the whole prompt would take about 5\,ms; we did
+not implement that.
+\item \textbf{KV-cache growth, measured.} The cache holds 0.58--0.67\,MB once the prompt is
+loaded and grows linearly by 8.2\,KB per generated token to 3.04--3.13\,MB after 300 tokens
+(Figure~\ref{fig:partd}, right), within 0.5\% of the formula $2\cdot4\cdot T\cdot256\cdot4$
+bytes. A longer question costs proportionally more cache before any output exists.
+\item \textbf{The cache is small next to the model here.} Peak GPU memory is 93\,MB. The
+model's checkpoint is 82\,MB (15\,MB of weights and 67\,MB of attention masks, see Part A), so we
+estimate the model accounts for most of that; the cache is 3\,MB. For a large model with thousands of tokens of context and many concurrent
+requests the same per-token cost reaches gigabytes, which is the problem PagedAttention (Q2)
+addresses.
+\item \textbf{Energy} is 0.205--0.217\,J/token, in line with Part B's 0.208\,J/token for cached
+batch-1 generation. These runs last only 1.0\,s, the shortest in this report, so we treat the
+energy figures as the least certain (see Limitations).
+\end{itemize}
+
 \section{Limitations}
 \begin{itemize}
 \item Parts A and B ran each configuration once, with no repeats or error bars. Part C uses the
-median of three runs.
+median of three runs. Part D has three samples per question.
+\item Part D feeds the prompt through the cache one token at a time, so its time to first token
+is higher than a single pass over the prompt would give.
 \item The int8 variant measures storage and quality only; it does not execute in int8.
 \item Batched requests are synthetic: identical one-token prompts, equal length, started
 together. Real serving has mixed lengths and arrival times.
 \item Generation stops at the 1{,}024-token context. The model uses learned absolute positions,
 so cached keys and values cannot be reused once the window slides.
-\item We did not check how often NVML refreshes its power reading; the shortest runs are 2.6\,s,
-so small-batch energy figures are the least certain.
+\item We did not check how often NVML refreshes its power reading; the shortest runs are 1.0\,s
+(Part D) and 2.6\,s (Part B batch 1), so these energy figures are the least certain.
 \end{itemize}
 \end{document}
