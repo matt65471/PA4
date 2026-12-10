@@ -1,0 +1,23 @@
+=== fp32 ===
+In this paper, we perfor opto-performs, and Kn’squantize [60]. Deep
+Spritely, D., et al. Sien hardwared peakdo, idean
+detresponses botter of the ropool and vecoded has Chriphes.
+4.2 Adf ﬁelds ow layers butternet tokens and a
+functional deparallelism that corespond to
+up toke a preseariomes, which as a the OPpice is 
+
+=== fp16 ===
+In this paper, we perfor opto-performs, and Kn’squantized and
+sensitive tely inference request values during generation trespons
+of hardware the ropool and vecoded has Chriphen.
+4.2.8 Inﬁninition valional to agent a (1, 20), with load adva𝑰e ot achieve secores
+provided gener a smaller analysis for want. LVO prequest
+
+=== int8-weights ===
+In this paper, we perfor opto-performs, and Kn’squantize [60]. Deep
+Spritely, D., (201).
+[20] Yuanmin Jung, Zhu, Toong Zhren, Jibowel-paler Asyker. Voltas, “Simila, pages
+touce. examedule. Attensor. In-
+chip at the Communication for attransfer in-
+changes areason variew set of precision mitigation want. In: processi
+

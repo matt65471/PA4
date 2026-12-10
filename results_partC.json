@@ -1,0 +1,47 @@
+{
+ "ckpt": "gpt1024_ckpt.pt",
+ "tokens_per_request": 1023,
+ "rows": [
+  {
+   "variant": "fp32",
+   "weight_mb": 14.69434,
+   "val_loss": 1.5333267271518707,
+   "top1_agree_fp32": 1.0,
+   "b1_tok_s": 384.71285981264776,
+   "b1_j_tok": 0.17266547747319624,
+   "b64_tok_s": 20833.955888051503,
+   "b64_j_tok": 0.00602394036979242,
+   "b64_gen_mem_mb": 606.07232,
+   "fwd_b64_ms": 159.74298625078518
+  },
+  {
+   "variant": "fp16",
+   "weight_mb": 7.34717,
+   "val_loss": 1.5334521293640138,
+   "top1_agree_fp32": 0.9931045532226562,
+   "b1_tok_s": 377.0726265505176,
+   "b1_j_tok": 0.17544553603931787,
+   "b64_tok_s": 19624.62710352582,
+   "b64_j_tok": 0.005015313473076634,
+   "b64_gen_mem_mb": 303.265792,
+   "fwd_b64_ms": 65.0240142000257
+  },
+  {
+   "variant": "int8-weights",
+   "weight_mb": 3.752268,
+   "val_loss": 1.5342773079872132,
+   "top1_agree_fp32": 0.98638916015625,
+   "b1_tok_s": 371.2346265159186,
+   "b1_j_tok": 0.18312509163819854,
+   "b64_tok_s": 20645.27974044214,
+   "b64_j_tok": 0.0061130052346918306,
+   "b64_gen_mem_mb": 606.07232,
+   "fwd_b64_ms": 160.0431651007966
+  }
+ ],
+ "samples": {
+  "fp32": "In this paper, we perfor opto-performs, and Kn\u2019squantize [60]. Deep\nSpritely, D., et al. Sien hardwared peakdo, idean\ndetresponses botter of the ropool and vecoded has Chriphes.\n4.2 Adf \ufb01elds ow layers butternet tokens and a\nfunctional deparallelism that corespond to\nup toke a preseariomes, which as a the OPpice is ",
+  "fp16": "In this paper, we perfor opto-performs, and Kn\u2019squantized and\nsensitive tely inference request values during generation trespons\nof hardware the ropool and vecoded has Chriphen.\n4.2.8 In\ufb01ninition valional to agent a (1, 20), with load adva\ud835\udc70e ot achieve secores\nprovided gener a smaller analysis for want. LVO prequest",
+  "int8-weights": "In this paper, we perfor opto-performs, and Kn\u2019squantize [60]. Deep\nSpritely, D., (201).\n[20] Yuanmin Jung, Zhu, Toong Zhren, Jibowel-paler Asyker. Voltas, \u201cSimila, pages\ntouce. examedule. Attensor. In-\nchip at the Communication for attransfer in-\nchanges areason variew set of precision mitigation want. In: processi"
+ }
+}
